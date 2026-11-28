@@ -1,0 +1,52 @@
+# Full stack for store-manager (works with OrbStack or Docker Desktop).
+#
+#   docker compose up --build        # db + backend + frontend, open http://localhost:8092
+#   docker compose up -d db          # just PostgreSQL (for local `mvn spring-boot:run` on postgres profile)
+#   docker compose down              # stop   (add -v to also wipe the DB volume)
+#
+# Host ports are deliberately non-conflicting with the other portfolio apps.
+services:
+  db:
+    image: postgres:16
+    container_name: store-postgres
+    environment:
+      POSTGRES_DB: store
+      POSTGRES_USER: store
+      POSTGRES_PASSWORD: store
+    ports:
+      - "5434:5432"
+    volumes:
+      - store_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U store -d store"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: store-backend
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: store
+      DB_USER: store
+      DB_PASSWORD: store
+      JWT_SECRET: compose-secret-change-me-please-32-bytes-minimum-0123456789
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8083:8083"
+
+  frontend:
+    build: ./frontend
+    container_name: store-frontend
+    depends_on:
+      - backend
+    ports:
+      - "8092:80"
+
+volumes:
+  store_pgdata:
